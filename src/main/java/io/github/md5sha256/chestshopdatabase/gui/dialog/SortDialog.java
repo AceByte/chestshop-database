@@ -60,6 +60,8 @@ public class SortDialog {
         
         for (ShopAttribute attribute : ShopAttribute.values()) {
             boolean isSelected = findState.selectedAttributes().contains(attribute);
+            SortDirection currentDirection = findState.getSortDirection(attribute);
+            int currentPriority = findState.getSortPriority(attribute);
             
             // Checkbox to enable/disable attribute
             inputs.add(DialogInput.bool(
@@ -72,14 +74,14 @@ public class SortDialog {
                     attribute.name() + "_direction",
                     Component.text(attribute.displayName() + " (Direction)"),
                     directionOptions
-            ).build());
+            ).initial(currentDirection == SortDirection.ASCENDING).build());
             
             // Priority number input
             inputs.add(DialogInput.numberRange(
                     attribute.name() + "_priority",
                     Component.text(attribute.displayName() + " (Priority)"),
                     0, 100
-            ).initial(0f).step(1f).build());
+            ).initial((float) currentPriority).step(1f).build());
         }
         
         Component description = Component.text(

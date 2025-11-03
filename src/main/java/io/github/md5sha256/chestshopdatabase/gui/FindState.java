@@ -115,6 +115,17 @@ public class FindState {
     }
 
     @Nonnull
+    public SortDirection getSortDirection(@Nonnull ShopAttribute shopAttribute) {
+        ShopAttributeMeta meta = this.attributeMeta.get(shopAttribute);
+        return meta != null ? meta.sortDirection() : SortDirection.ASCENDING;
+    }
+
+    public int getSortPriority(@Nonnull ShopAttribute shopAttribute) {
+        ShopAttributeMeta meta = this.attributeMeta.get(shopAttribute);
+        return meta != null ? meta.weight() : 0;
+    }
+
+    @Nonnull
     public Set<ShopType> shopTypes() {
         return Collections.unmodifiableSet(this.shopTypes);
     }
