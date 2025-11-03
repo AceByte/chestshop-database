@@ -102,27 +102,30 @@ public class SortDialog {
             // Apply attribute selection
             for (ShopAttribute attribute : ShopAttribute.values()) {
                 Boolean enabled = view.getBoolean(attribute.name() + "_enabled");
+                if (enabled != null) {
+                    if (enabled) {
+                        findState.addShopAttributeMeta(attribute);
+                    } else {
+                        findState.clearShopAttributeMeta(attribute);
+                    }
+                }
+            }
+            
+            // Apply sort directions and priorities only for enabled attributes
+            for (ShopAttribute attribute : ShopAttribute.values()) {
+                Boolean enabled = view.getBoolean(attribute.name() + "_enabled");
+                // Only update direction and priority if attribute is enabled
                 if (enabled != null && enabled) {
-                    findState.addShopAttributeMeta(attribute);
-                } else {
-                    findState.clearShopAttributeMeta(attribute);
-                }
-            }
-            
-            // Apply sort directions
-            for (ShopAttribute attribute : ShopAttribute.values()) {
-                Boolean ascending = view.getBoolean(attribute.name() + "_direction");
-                if (ascending != null) {
-                    findState.setSortDirection(attribute,
-                            ascending ? SortDirection.ASCENDING : SortDirection.DESCENDING);
-                }
-            }
-            
-            // Apply priorities
-            for (ShopAttribute attribute : ShopAttribute.values()) {
-                Float priority = view.getFloat(attribute.name() + "_priority");
-                if (priority != null) {
-                    findState.setSortPriority(attribute, Math.round(priority));
+                    Boolean ascending = view.getBoolean(attribute.name() + "_direction");
+                    if (ascending != null) {
+                        findState.setSortDirection(attribute,
+                                ascending ? SortDirection.ASCENDING : SortDirection.DESCENDING);
+                    }
+                    
+                    Float priority = view.getFloat(attribute.name() + "_priority");
+                    if (priority != null) {
+                        findState.setSortPriority(attribute, Math.round(priority));
+                    }
                 }
             }
             
