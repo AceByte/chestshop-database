@@ -17,205 +17,113 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 
 import javax.annotation.Nonnull;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Supplier;
 
 public class SortDialog {
 
-
     public static Dialog createSortDialog(@Nonnull FindState findState,
                                           @Nonnull Supplier<Dialog> prevDialog) {
-        var buttons = List.of(
-                ActionButton.builder(Component.text("Attributes"))
-                        .action(DialogUtil.openDialogAction(() -> createAttributeSelectionDialog(
-                                findState, () -> createSortDialog(findState, prevDialog))))
-                        .build(),
-                ActionButton.builder(Component.text("Sorting Direction"))
-                        .action(DialogUtil.openDialogAction(() -> createSortDirectionDialog(
-                                findState, () -> createSortDialog(findState, prevDialog))))
-                        .build(),
-                ActionButton.builder(Component.text("Sorting Priority"))
-                        .action(DialogUtil.openDialogAction(() -> createSortPriorityDialog(
-                                findState, () -> createSortDialog(findState, prevDialog))))
-                        .build()
-        );
-
-        var backButton = ActionButton.builder(Component.text("Back"))
-                .tooltip(Component.text("Return to the previous menu"))
-                .action(DialogUtil.openDialogAction(prevDialog)).build();
-
-        return Dialog.create(factory -> factory.empty().base(sortingBase())
-                .type(DialogType.multiAction(buttons)
-                        .columns(1)
-                        .exitAction(backButton)
-                        .build()));
-    }
-
-    private static Dialog createAttributeSelectionDialog(@Nonnull FindState findState,
-                                                         @Nonnull Supplier<Dialog> prevDialog) {
         var saveButton = ActionButton.builder(Component.text("Save"))
-                .action(DialogAction.customClick(applyShopAttributesSelection(findState,
-                                prevDialog),
+                .action(DialogAction.customClick(applySortingSettings(findState, prevDialog),
                         DialogUtil.DEFAULT_CALLBACK_OPTIONS))
-                .tooltip(Component.text("Save selection and return to the previous menu"))
+                .tooltip(Component.text("Save sorting settings and return to previous menu"))
                 .build();
 
         var backButton = ActionButton.builder(Component.text("Back"))
-                .tooltip(Component.text("Return to the previous menu"))
-                .action(DialogUtil.openDialogAction(prevDialog)).build();
-
-        return Dialog.create(factory ->
-                factory.empty().base(selectShopAttributesBase())
-                        .type(DialogType.confirmation(saveButton, backButton))
-        );
-    }
-
-    private static Dialog createSortDirectionDialog(@Nonnull FindState findState,
-                                                    @Nonnull Supplier<Dialog> prevDialog) {
-
-        var saveButton = ActionButton.builder(Component.text("Save"))
-                .action(DialogAction.customClick(applyShopAttributeSortDirections(findState,
-                                prevDialog),
-                        DialogUtil.DEFAULT_CALLBACK_OPTIONS))
-                .tooltip(Component.text("Save selection and return to the previous menu"))
+                .tooltip(Component.text("Return to previous menu without saving"))
+                .action(DialogUtil.openDialogAction(prevDialog))
                 .build();
 
-        var backButton = ActionButton.builder(Component.text("Back"))
-                .tooltip(Component.text("Return to the previous menu"))
-                .action(DialogUtil.openDialogAction(prevDialog)).build();
-        var attributes = findState.selectedAttributes().stream().sorted().toList();
-
         return Dialog.create(factory ->
-                factory.empty().base(setSortingDirectionBase(attributes))
-                        .type(DialogType.confirmation(saveButton, backButton))
-        );
-    }
-
-    private static Dialog createSortPriorityDialog(@Nonnull FindState findState,
-                                                   @Nonnull Supplier<Dialog> prevDialog) {
-
-        var saveButton = ActionButton.builder(Component.text("Save"))
-                .action(DialogAction.customClick(applyShopAttributeSortPriority(findState,
-                                prevDialog),
-                        DialogUtil.DEFAULT_CALLBACK_OPTIONS))
-                .tooltip(Component.text("Save selection and return to the previous menu"))
-                .build();
-
-        var backButton = ActionButton.builder(Component.text("Back"))
-                .tooltip(Component.text("Return to the previous menu"))
-                .action(DialogUtil.openDialogAction(prevDialog)).build();
-
-        var attributes = findState.selectedAttributes().stream().sorted().toList();
-
-        return Dialog.create(factory ->
-                factory.empty().base(setPrioritiesBase(attributes))
+                factory.empty().base(createConsolidatedSortingBase(findState))
                         .type(DialogType.confirmation(saveButton, backButton))
         );
     }
 
     @Nonnull
-    private static DialogBase sortingBase() {
-        Component description = Component.text(
-                "Configure how shops should be sorted");
-        return DialogBase.builder(Component.text("Shop Sorting"))
-                .body(List.of(DialogBody.plainMessage(description)))
-                .build();
-    }
-
-    @Nonnull
-    private static DialogBase setSortingDirectionBase(@Nonnull List<ShopAttribute> attributes) {
-        var options = List.of(SingleOptionDialogInput.OptionEntry.create("ascending",
+    private static DialogBase createConsolidatedSortingBase(@Nonnull FindState findState) {
+        List<DialogInput> inputs = new ArrayList<>();
+        
+        // For each shop attribute, create a checkbox (enabled/disabled),
+        // a dropdown (ascending/descending), and a number input (priority)
+        var directionOptions = List.of(
+                SingleOptionDialogInput.OptionEntry.create("ascending",
                         Component.text("Ascending", NamedTextColor.GREEN),
                         true),
                 SingleOptionDialogInput.OptionEntry.create("descending",
                         Component.text("Descending", NamedTextColor.RED),
-                        false));
-
-
-        var directions = attributes.stream().map(attribute ->
-                DialogInput.singleOption(attribute.name(),
-                        Component.text(attribute.displayName()),
-                        options
-                ).build()
-        ).toList();
-        return DialogBase.builder(Component.text("Set Sorting Directions"))
-                .inputs(directions)
-                .build();
-    }
-
-    @Nonnull
-    private static DialogBase selectShopAttributesBase() {
-        var inputs = Arrays.stream(ShopAttribute.values()).map(attribute ->
-                DialogInput.bool(attribute.name(), Component.text(attribute.displayName()))
-                        .initial(true)
-                        .build()
-        ).toList();
-        return DialogBase.builder(Component.text("Select Shop Attributes"))
+                        false)
+        );
+        
+        for (ShopAttribute attribute : ShopAttribute.values()) {
+            boolean isSelected = findState.selectedAttributes().contains(attribute);
+            
+            // Checkbox to enable/disable attribute
+            inputs.add(DialogInput.bool(
+                    attribute.name() + "_enabled",
+                    Component.text(attribute.displayName() + " (Enable)")
+            ).initial(isSelected).build());
+            
+            // Direction dropdown
+            inputs.add(DialogInput.singleOption(
+                    attribute.name() + "_direction",
+                    Component.text(attribute.displayName() + " (Direction)"),
+                    directionOptions
+            ).build());
+            
+            // Priority number input
+            inputs.add(DialogInput.numberRange(
+                    attribute.name() + "_priority",
+                    Component.text(attribute.displayName() + " (Priority)"),
+                    0, 100
+            ).initial(0f).step(1f).build());
+        }
+        
+        Component description = Component.text(
+                "Configure sorting: Enable attributes, set direction (ascending/descending), " +
+                "and set priority (higher = breaks ties first)");
+        
+        return DialogBase.builder(Component.text("Shop Sorting"))
+                .body(List.of(DialogBody.plainMessage(description)))
                 .inputs(inputs)
+                .canCloseWithEscape(true)
                 .build();
     }
-
-    private static DialogBase setPrioritiesBase(@Nonnull List<ShopAttribute> attributes) {
-
-        var directions = attributes.stream().map(attribute ->
-                DialogInput.numberRange(attribute.name(),
-                        Component.text(attribute.displayName()),
-                        0, 100
-                ).initial(0f).step(1f).build()
-        ).toList();
-        Component message = Component.text(
-                "Set the priority of each characteristic as a tiebreaker. Higher priority = used to tiebreak first.");
-        return DialogBase.builder(Component.text("Set Priorities"))
-                .body(List.of(DialogBody.plainMessage(message)))
-                .inputs(directions)
-                .build();
-    }
-
+    
     @Nonnull
-    private static DialogActionCallback applyShopAttributesSelection(@Nonnull FindState findState,
-                                                                     @Nonnull Supplier<Dialog> prevDialog) {
+    private static DialogActionCallback applySortingSettings(@Nonnull FindState findState,
+                                                             @Nonnull Supplier<Dialog> prevDialog) {
         return (view, audience) -> {
+            // Apply attribute selection
             for (ShopAttribute attribute : ShopAttribute.values()) {
-                Boolean value = view.getBoolean(attribute.name());
-                if (value == null) {
-                    findState.clearShopAttributeMeta(attribute);
-                } else {
+                Boolean enabled = view.getBoolean(attribute.name() + "_enabled");
+                if (enabled != null && enabled) {
                     findState.addShopAttributeMeta(attribute);
+                } else {
+                    findState.clearShopAttributeMeta(attribute);
                 }
             }
-            audience.showDialog(prevDialog.get());
-        };
-    }
-
-    @Nonnull
-    private static DialogActionCallback applyShopAttributeSortDirections(@Nonnull FindState findState,
-                                                                         @Nonnull Supplier<Dialog> prevDialog) {
-        return (view, audience) -> {
+            
+            // Apply sort directions
             for (ShopAttribute attribute : ShopAttribute.values()) {
-                Boolean value = view.getBoolean(attribute.name());
-                if (value == null) {
-                    continue;
+                Boolean ascending = view.getBoolean(attribute.name() + "_direction");
+                if (ascending != null) {
+                    findState.setSortDirection(attribute,
+                            ascending ? SortDirection.ASCENDING : SortDirection.DESCENDING);
                 }
-                findState.setSortDirection(attribute,
-                        value ? SortDirection.ASCENDING : SortDirection.DESCENDING);
             }
-            audience.showDialog(prevDialog.get());
-        };
-    }
-
-    @Nonnull
-    private static DialogActionCallback applyShopAttributeSortPriority(@Nonnull FindState findState,
-                                                                       @Nonnull Supplier<Dialog> prevDialog) {
-        return (view, audience) -> {
-
+            
+            // Apply priorities
             for (ShopAttribute attribute : ShopAttribute.values()) {
-                Float value = view.getFloat(attribute.name());
-                if (value == null) {
-                    continue;
+                Float priority = view.getFloat(attribute.name() + "_priority");
+                if (priority != null) {
+                    findState.setSortPriority(attribute, Math.round(priority));
                 }
-                findState.setSortPriority(attribute, Math.round(value));
             }
+            
             audience.showDialog(prevDialog.get());
         };
     }
